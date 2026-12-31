@@ -76,7 +76,8 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
-            cd /var/www/cloud-resume
+            set -e
+            cd /root/cloud-resume-vultr
             git pull origin main
             echo "${{ secrets.VCR_PASSWORD }}" | docker login "${{ env.VCR_REGISTRY }}" -u "${{ secrets.VCR_USERNAME }}" --password-stdin
             export VCR_API_IMAGE="${{ env.VCR_REGISTRY }}/${{ env.VCR_API_REPOSITORY }}:latest"
