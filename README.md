@@ -1,4 +1,4 @@
-# The Cloud Resume Challenge: Vultr Edition
+# The Cloud Resume Challenge: Vultr Community
 
 This repository contains the complete source code, multi-stage Dockerfiles for both the frontend and backend, automated tests, and GitHub Actions CI/CD pipeline for a live cloud resume website hosted on Vultr. Both minimal container images are stored in Vultr Container Registry (VCR) and served over HTTPS with Nginx and Let's Encrypt.
 
