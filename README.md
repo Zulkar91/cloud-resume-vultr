@@ -17,7 +17,7 @@ cloud-resume/
 ├── frontend/
 │   ├── index.html          # Resume UI, photo uploader, and visitor counter
 │   ├── nginx.conf          # Container Nginx config (/api/ -> http://api:8000)
-│   ├── Dockerfile          # Minimal multi-stage Nginx Alpine Dockerfile
+│   ├── Dockerfile          # Minimal Multi-stage Nginx Alpine Dockerfile
 │   └── .dockerignore       # Excluded files for frontend image build
 ├── backend/
 │   ├── app.py              # FastAPI visitor counter API
