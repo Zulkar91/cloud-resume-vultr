@@ -1,0 +1,87 @@
+name: Test, Build, Push to VCR and Deploy
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  VCR_REGISTRY: ${{ secrets.VCR_REGISTRY }}
+  VCR_API_REPOSITORY: ${{ secrets.VCR_API_REPOSITORY }}
+  VCR_FRONTEND_REPOSITORY: ${{ secrets.VCR_FRONTEND_REPOSITORY }}
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run pytest
+        working-directory: backend
+        run: pytest -v
+
+  build-and-push:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Vultr Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.VCR_REGISTRY }}
+          username: ${{ secrets.VCR_USERNAME }}
+          password: ${{ secrets.VCR_PASSWORD }}
+
+      - name: Build and push backend API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.VCR_REGISTRY }}/${{ env.VCR_API_REPOSITORY }}:latest
+            ${{ env.VCR_REGISTRY }}/${{ env.VCR_API_REPOSITORY }}:${{ env.IMAGE_TAG }}
+
+      - name: Build and push frontend Nginx image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.VCR_REGISTRY }}/${{ env.VCR_FRONTEND_REPOSITORY }}:latest
+            ${{ env.VCR_REGISTRY }}/${{ env.VCR_FRONTEND_REPOSITORY }}:${{ env.IMAGE_TAG }}
+
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Vultr via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd /var/www/cloud-resume
+            git pull origin main
+            echo "${{ secrets.VCR_PASSWORD }}" | docker login "${{ env.VCR_REGISTRY }}" -u "${{ secrets.VCR_USERNAME }}" --password-stdin
+            export VCR_API_IMAGE="${{ env.VCR_REGISTRY }}/${{ env.VCR_API_REPOSITORY }}:latest"
+            export VCR_FRONTEND_IMAGE="${{ env.VCR_REGISTRY }}/${{ env.VCR_FRONTEND_REPOSITORY }}:latest"
+            docker compose pull
+            docker compose up -d
+            docker image prune -f
+            sudo nginx -t && sudo systemctl reload nginx

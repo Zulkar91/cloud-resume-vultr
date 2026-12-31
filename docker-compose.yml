@@ -1,0 +1,28 @@
+services:
+  api:
+    image: ${VCR_API_IMAGE:-ewr.vultrcr.com/your-registry/resume-visitor-api:latest}
+    container_name: resume-visitor-api
+    restart: unless-stopped
+    environment:
+      - DB_PATH=${DB_PATH:-/data/visits.db}
+    volumes:
+      - visitor_data:/data
+    networks:
+      - resume_net
+
+  frontend:
+    image: ${VCR_FRONTEND_IMAGE:-ewr.vultrcr.com/your-registry/resume-frontend:latest}
+    container_name: resume-frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      - resume_net
+
+volumes:
+  visitor_data:
+
+networks:
+  resume_net:
